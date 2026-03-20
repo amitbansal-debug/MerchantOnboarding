@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Business Profile Generator</title>
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:       #2563eb;
+      --primary-dark:  #1d4ed8;
+      --primary-light: #eff6ff;
+      --surface:       #ffffff;
+      --bg:            #f8fafc;
+      --border:        #e2e8f0;
+      --muted:         #64748b;
+      --text:          #0f172a;
+      --success:       #16a34a;
+      --radius:        12px;
+      --shadow-sm:     0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-md:     0 4px 16px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+      --shadow-logo:   0 4px 14px rgba(0,0,0,.18);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter,
+                   "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ───────────────────────────────────────────────────────── */
+    .site-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 24px 0 20px;
+      text-align: center;
+    }
+
+    .site-header img.logo {
+      height: 80px;
+      width: auto;
+      object-fit: contain;
+      filter: drop-shadow(var(--shadow-logo));
+      display: block;
+      margin: 0 auto 12px;
+    }
+
+    /* Fallback shown when logo.png is missing */
+    .logo-fallback {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .logo-fallback .logo-icon {
+      width: 52px; height: 52px;
+      background: linear-gradient(135deg, var(--primary), #6366f1);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 4px 10px rgba(37,99,235,.40));
+    }
+    .logo-fallback .logo-icon svg { width: 28px; height: 28px; fill: #fff; }
+    .logo-fallback span {
+      font-size: 22px; font-weight: 700; letter-spacing: -.5px; color: var(--text);
+    }
+
+    .site-header .tagline {
+      font-size: 13px; color: var(--muted); letter-spacing: .3px;
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────────── */
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .page-title {
+      font-size: 26px; font-weight: 700; letter-spacing: -.4px;
+      margin-bottom: 4px;
+    }
+    .page-subtitle {
+      font-size: 14px; color: var(--muted); margin-bottom: 32px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 32px;
+    }
+
+    /* ── Progress Steps ───────────────────────────────────────────────── */
+    .steps {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: 36px;
+      max-width: 360px;
+    }
+    .step {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; color: var(--muted);
+    }
+    .step.active { color: var(--primary); }
+    .step.done   { color: var(--success); }
+    .step-num {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      border: 2px solid currentColor;
+      flex-shrink: 0;
+    }
+    .step.active .step-num { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .step.done   .step-num { background: var(--success); color: #fff; border-color: var(--success); }
+    .step-line {
+      flex: 1; height: 2px; background: var(--border); margin: 0 8px;
+    }
+    .step-line.done { background: var(--success); }
+
+    /* ── Form Grid ────────────────────────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .6px;
+      color: var(--muted);
+    }
+    label span.required { color: #ef4444; margin-left: 2px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color .15s, box-shadow .15s;
+      outline: none;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+    }
+    input.error, select.error, textarea.error {
+      border-color: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239,68,68,.10);
+    }
+    .error-msg { font-size: 12px; color: #ef4444; margin-top: 2px; }
+
+    textarea { resize: vertical; min-height: 110px; line-height: 1.55; }
+
+    .revenue-wrap { position: relative; }
+    .revenue-wrap .prefix {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      font-size: 15px; color: var(--muted); font-weight: 500; pointer-events: none;
+    }
+    .revenue-wrap input { padding-left: 28px; }
+
+    select { cursor: pointer; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 40px;
+    }
+
+    /* ── Buttons ──────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 24px;
+      border-radius: 8px;
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; border: none; transition: all .15s;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--primary); color: #fff;
+      box-shadow: 0 2px 8px rgba(37,99,235,.30);
+    }
+    .btn-primary:hover { background: var(--primary-dark); box-shadow: 0 4px 12px rgba(37,99,235,.38); }
+    .btn-secondary {
+      background: var(--surface); color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-success {
+      background: var(--success); color: #fff;
+      box-shadow: 0 2px 8px rgba(22,163,74,.28);
+    }
+    .btn-success:hover { background: #15803d; }
+
+    .btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none;
+               stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .form-actions {
+      display: flex; justify-content: flex-end; gap: 12px;
+      margin-top: 32px; padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── Summary / Review ─────────────────────────────────────────────── */
+    .summary-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      flex-wrap: wrap; gap: 16px;
+      margin-bottom: 28px;
+    }
+    .summary-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #dcfce7; color: #15803d;
+      border: 1px solid #bbf7d0;
+      border-radius: 20px; padding: 4px 12px;
+      font-size: 12px; font-weight: 700; letter-spacing: .4px;
+    }
+    .summary-badge svg { width: 13px; height: 13px; }
+
+    .summary-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .report-section { margin-bottom: 28px; }
+    .report-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .8px; color: var(--primary);
+      margin-bottom: 14px; padding-bottom: 8px;
+      border-bottom: 2px solid var(--primary-light);
+    }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .report-field {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .report-field:nth-child(odd)  { border-right: 1px solid var(--border); }
+    .report-field:nth-last-child(-n+2) { border-bottom: none; }
+
+    /* when a field spans full width */
+    .report-field.full {
+      grid-column: 1 / -1;
+      border-right: none;
+    }
+    .report-field.full:last-child { border-bottom: none; }
+
+    .field-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--muted); margin-bottom: 5px;
+    }
+    .field-value {
+      font-size: 16px; font-weight: 500; color: var(--text); line-height: 1.5;
+    }
+    .field-value.revenue {
+      font-size: 20px; font-weight: 700; color: var(--primary);
+    }
+
+    /* ── Divider ──────────────────────────────────────────────────────── */
+    .divider { height: 1px; background: var(--border); margin: 28px 0; }
+
+    /* ── Responsive ───────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .form-grid  { grid-template-columns: 1fr; }
+      .report-grid { grid-template-columns: 1fr; }
+      .report-field { border-right: none !important; }
+      .report-field:nth-last-child(-n+2) { border-bottom: 1px solid var(--border); }
+      .report-field:last-child { border-bottom: none; }
+      .card { padding: 20px; }
+      .summary-header { flex-direction: column; }
+    }
+
+    /* ── Transition ───────────────────────────────────────────────────── */
+    [x-cloak] { display: none !important; }
+    .fade-in { animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+
+<body x-data="profileApp()" x-cloak>
+
+  <!-- ── HEADER ──────────────────────────────────────────────────────── -->
+  <header class="site-header">
+    <!-- Try to load logo.png; on error, show branded fallback -->
+    <img
+      class="logo"
+      src="logo.png"
+      alt="Company Logo"
+      x-ref="logoImg"
+      @error="$refs.logoImg.style.display='none'; $refs.logoFallback.style.display='inline-flex';"
+    />
+    <div class="logo-fallback" x-ref="logoFallback" style="display:none;">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+      </div>
+      <span>BizProfile</span>
+    </div>
+    <p class="tagline">Business Profile Generator &mdash; Professional Reports in Seconds</p>
+  </header>
+
+  <!-- ── MAIN ────────────────────────────────────────────────────────── -->
+  <main class="container">
+
+    <!-- Step Indicator -->
+    <div class="steps">
+      <div class="step" :class="view === 'form' ? 'active' : 'done'">
+        <div class="step-num">
+          <template x-if="view !== 'form'">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </template>
+          <template x-if="view === 'form'">
+            <span>1</span>
+          </template>
+        </div>
+        <span>Enter Data</span>
+      </div>
+      <div class="step-line" :class="view !== 'form' ? 'done' : ''"></div>
+      <div class="step" :class="view === 'summary' ? 'active' : (view === 'form' ? '' : '')">
+        <div class="step-num">2</div>
+        <span>Review &amp; Export</span>
+      </div>
+    </div>
+
+    <!-- ══ FORM VIEW ══════════════════════════════════════════════════ -->
+    <div x-show="view === 'form'" class="fade-in">
+      <p class="page-title">Business Information</p>
+      <p class="page-subtitle">Fill in the details below to generate your professional business profile.</p>
+
+      <div class="card">
+        <form @submit.prevent="submitForm">
+          <div class="form-grid">
+
+            <!-- Business Name -->
+            <div class="form-group">
+              <label>Business Name <span class="required">*</span></label>
+              <input
+                type="text"
+                x-model.trim="form.name"
+                :class="{ error: errors.name }"
+                placeholder="e.g. Acme Corporation"
+                @blur="validateField('name')"
+              />
+              <span class="error-msg" x-show="errors.name" x-text="errors.name"></span>
+            </div>
+
+            <!-- Industry -->
+            <div class="form-group">
+              <label>Industry <span class="required">*</span></label>
+              <select x-model="form.industry" :class="{ error: errors.industry }" @change="validateField('industry')">
+                <option value="">— Select Industry —</option>
+                <option>Technology</option>
+                <option>Healthcare</option>
+                <option>Finance &amp; Banking</option>
+                <option>Retail &amp; E-Commerce</option>
+                <option>Manufacturing</option>
+                <option>Real Estate</option>
+                <option>Education</option>
+                <option>Food &amp; Beverage</option>
+                <option>Transportation &amp; Logistics</option>
+                <option>Media &amp; Entertainment</option>
+                <option>Professional Services</option>
+                <option>Other</option>
+              </select>
+              <span class="error-msg" x-show="errors.industry" x-text="errors.industry"></span>
+            </div>
+
+            <!-- Annual Revenue -->
+            <div class="form-group">
+              <label>Annual Revenue (USD) <span class="required">*</span></label>
+              <div class="revenue-wrap">
+                <span class="prefix">$</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  x-model="revenueDisplay"
+                  :class="{ error: errors.revenue }"
+                  placeholder="1,000,000"
+                  @input="formatRevenue($event)"
+                  @blur="validateField('revenue')"
+                />
+              </div>
+              <span class="error-msg" x-show="errors.revenue" x-text="errors.revenue"></span>
+            </div>
+
+            <!-- Location -->
+            <div class="form-group">
+              <label>Location <span class="required">*</span></label>
+              <input
+                type="text"
+                x-model.trim="form.location"
+                :class="{ error: errors.location }"
+                placeholder="e.g. San Francisco, CA"
+                @blur="validateField('location')"
+              />
+              <span class="error-msg" x-show="errors.location" x-text="errors.location"></span>
+            </div>
+
+            <!-- Business Description -->
+            <div class="form-group full">
+              <label>Business Description <span class="required">*</span></label>
+              <textarea
+                x-model.trim="form.description"
+                :class="{ error: errors.description }"
+                placeholder="Briefly describe your business, products/services, target market, and key differentiators..."
+                @blur="validateField('description')"
+              ></textarea>
+              <span class="error-msg" x-show="errors.description" x-text="errors.description"></span>
+            </div>
+
+          </div><!-- /form-grid -->
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" @click="resetForm">
+              <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.65"/></svg>
+              Reset
+            </button>
+            <button type="submit" class="btn btn-primary">
+              Review Summary
+              <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div><!-- /form view -->
+
+    <!-- ══ SUMMARY VIEW ═══════════════════════════════════════════════ -->
+    <div x-show="view === 'summary'" class="fade-in">
+      <p class="page-title">Review Summary</p>
+      <p class="page-subtitle">Verify your business profile before downloading the PDF report.</p>
+
+      <div class="card">
+        <!-- Summary Header Bar -->
+        <div class="summary-header">
+          <div>
+            <span class="summary-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              Profile Complete
+            </span>
+            <p style="font-size:12px; color:var(--muted); margin-top:6px;">
+              Generated on <span x-text="generatedDate"></span>
+            </p>
+          </div>
+          <div class="summary-actions">
+            <button class="btn btn-secondary" @click="view = 'form'">
+              <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              Edit Data
+            </button>
+            <button class="btn btn-success" @click="downloadPDF">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Company Overview Section -->
+        <div class="report-section">
+          <p class="report-section-title">Company Overview</p>
+          <div class="report-grid">
+            <div class="report-field">
+              <p class="field-label">Business Name</p>
+              <p class="field-value" x-text="form.name"></p>
+            </div>
+            <div class="report-field">
+              <p class="field-label">Industry</p>
+              <p class="field-value" x-text="form.industry"></p>
+            </div>
+            <div class="report-field">
+              <p class="field-label">Location</p>
+              <p class="field-value" x-text="form.location"></p>
+            </div>
+            <div class="report-field">
+              <p class="field-label">Annual Revenue</p>
+              <p class="field-value revenue" x-text="formattedRevenue"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Description Section -->
+        <div class="report-section">
+          <p class="report-section-title">Business Description</p>
+          <div class="report-grid">
+            <div class="report-field full">
+              <p class="field-label">Description</p>
+              <p class="field-value" style="font-size:15px;" x-text="form.description"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Footer Actions -->
+        <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-secondary" @click="view = 'form'">
+            <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Edit Data
+          </button>
+          <button class="btn btn-success" @click="downloadPDF">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download PDF
+          </button>
+        </div>
+
+      </div>
+    </div><!-- /summary view -->
+
+  </main>
+
+  <!-- ── JAVASCRIPT ───────────────────────────────────────────────────── -->
+  <script>
+    function profileApp() {
+      return {
+        view: 'form',  // 'form' | 'summary'
+        revenueDisplay: '',
+        generatedDate: '',
+
+        form: {
+          name:        '',
+          industry:    '',
+          revenue:     '',   // raw numeric string
+          location:    '',
+          description: '',
+        },
+
+        errors: {
+          name: '', industry: '', revenue: '', location: '', description: '',
+        },
+
+        // ── Computed ──────────────────────────────────────────────────
+        get formattedRevenue() {
+          const n = parseFloat(this.form.revenue.replace(/,/g, ''));
+          if (isNaN(n)) return '—';
+          return new Intl.NumberFormat('en-US', {
+            style: 'currency', currency: 'USD', maximumFractionDigits: 0
+          }).format(n);
+        },
+
+        // ── Revenue formatter ─────────────────────────────────────────
+        formatRevenue(event) {
+          // Strip non-numeric chars except decimal
+          let raw = event.target.value.replace(/[^0-9.]/g, '');
+          // Prevent multiple decimals
+          const parts = raw.split('.');
+          if (parts.length > 2) raw = parts[0] + '.' + parts.slice(1).join('');
+
+          // Store raw for validation
+          this.form.revenue = raw;
+
+          // Format with commas for display
+          if (raw === '' || raw === '.') {
+            this.revenueDisplay = raw;
+            return;
+          }
+          const [intPart, decPart] = raw.split('.');
+          const formatted = parseInt(intPart || '0', 10).toLocaleString('en-US');
+          this.revenueDisplay = decPart !== undefined ? formatted + '.' + decPart : formatted;
+        },
+
+        // ── Validation ────────────────────────────────────────────────
+        validateField(field) {
+          this.errors[field] = '';
+          switch (field) {
+            case 'name':
+              if (!this.form.name) this.errors.name = 'Business name is required.';
+              else if (this.form.name.length < 2) this.errors.name = 'Must be at least 2 characters.';
+              break;
+            case 'industry':
+              if (!this.form.industry) this.errors.industry = 'Please select an industry.';
+              break;
+            case 'revenue':
+              if (!this.form.revenue) {
+                this.errors.revenue = 'Annual revenue is required.';
+              } else {
+                const n = parseFloat(this.form.revenue);
+                if (isNaN(n) || n < 0) this.errors.revenue = 'Enter a valid positive number.';
+              }
+              break;
+            case 'location':
+              if (!this.form.location) this.errors.location = 'Location is required.';
+              break;
+            case 'description':
+              if (!this.form.description) this.errors.description = 'Description is required.';
+              else if (this.form.description.length < 10) this.errors.description = 'Please provide at least 10 characters.';
+              break;
+          }
+        },
+
+        validateAll() {
+          ['name','industry','revenue','location','description'].forEach(f => this.validateField(f));
+          return Object.values(this.errors).every(e => e === '');
+        },
+
+        // ── Form Actions ──────────────────────────────────────────────
+        submitForm() {
+          if (!this.validateAll()) return;
+          this.generatedDate = new Date().toLocaleDateString('en-US', {
+            year: 'numeric', month: 'long', day: 'numeric'
+          });
+          this.view = 'summary';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        resetForm() {
+          this.form = { name: '', industry: '', revenue: '', location: '', description: '' };
+          this.errors = { name: '', industry: '', revenue: '', location: '', description: '' };
+          this.revenueDisplay = '';
+        },
+
+        // ── PDF Export ────────────────────────────────────────────────
+        downloadPDF() {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+          const PAGE_W   = 210;
+          const PAGE_H   = 297;
+          const MARGIN   = 20;
+          const CONTENT_W = PAGE_W - MARGIN * 2;
+          const PRIMARY  = [37, 99, 235];    // #2563eb
+          const DARK     = [15, 23, 42];     // #0f172a
+          const MUTED    = [100, 116, 139];  // #64748b
+          const BORDER   = [226, 232, 240];  // #e2e8f0
+          const LIGHT_BG = [239, 246, 255];  // #eff6ff
+
+          // ── Helper: draw a rounded rect ──
+          function roundedRect(x, y, w, h, r, fillColor, strokeColor) {
+            if (fillColor) { doc.setFillColor(...fillColor); }
+            if (strokeColor) { doc.setDrawColor(...strokeColor); doc.setLineWidth(0.4); }
+            doc.roundedRect(x, y, w, h, r, r, fillColor && strokeColor ? 'FD' : fillColor ? 'F' : 'S');
+          }
+
+          // ── Cover / Header band ──────────────────────────────────────
+          // Blue gradient-style header (solid approximation)
+          doc.setFillColor(...PRIMARY);
+          doc.rect(0, 0, PAGE_W, 52, 'F');
+
+          // Decorative circle accents
+          doc.setFillColor(255, 255, 255, 0.06);
+          doc.setGState(doc.GState({ opacity: 0.07 }));
+          doc.circle(190, 10, 40, 'F');
+          doc.circle(20, 50, 28, 'F');
+          doc.setGState(doc.GState({ opacity: 1 }));
+
+          // Title text
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(22);
+          doc.setTextColor(255, 255, 255);
+          doc.text('Business Profile Summary', MARGIN, 28);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(200, 220, 255);
+          doc.text('Confidential Report  •  Generated ' + this.generatedDate, MARGIN, 38);
+
+          // ── Meta info row ────────────────────────────────────────────
+          let y = 62;
+
+          // Company name badge
+          roundedRect(MARGIN, y, CONTENT_W, 22, 4, LIGHT_BG, BORDER);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(...MUTED);
+          doc.text('BUSINESS NAME', MARGIN + 10, y + 8);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(14);
+          doc.setTextColor(...DARK);
+          doc.text(this.form.name, MARGIN + 10, y + 17);
+          y += 30;
+
+          // ── Section: Company Overview ────────────────────────────────
+          // Section heading
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(...PRIMARY);
+          doc.text('COMPANY OVERVIEW', MARGIN, y);
+          // Underline
+          doc.setDrawColor(...PRIMARY);
+          doc.setLineWidth(0.5);
+          doc.line(MARGIN, y + 2, PAGE_W - MARGIN, y + 2);
+          y += 10;
+
+          // Table via autoTable
+          doc.autoTable({
+            startY: y,
+            margin: { left: MARGIN, right: MARGIN },
+            tableWidth: CONTENT_W,
+            head: [['Field', 'Value']],
+            body: [
+              ['Industry',       this.form.industry],
+              ['Location',       this.form.location],
+              ['Annual Revenue', this.formattedRevenue],
+            ],
+            styles: {
+              font: 'helvetica',
+              fontSize: 10,
+              cellPadding: { top: 5, bottom: 5, left: 8, right: 8 },
+              textColor: DARK,
+              lineColor: BORDER,
+              lineWidth: 0.3,
+            },
+            headStyles: {
+              fillColor: PRIMARY,
+              textColor: [255, 255, 255],
+              fontStyle: 'bold',
+              fontSize: 9,
+            },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+            columnStyles: {
+              0: { fontStyle: 'bold', textColor: MUTED, cellWidth: 50, fontSize: 9, textTransform: 'uppercase' },
+              1: { fontStyle: 'normal', cellWidth: CONTENT_W - 50 },
+            },
+          });
+
+          y = doc.lastAutoTable.finalY + 14;
+
+          // ── Section: Business Description ────────────────────────────
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(...PRIMARY);
+          doc.text('BUSINESS DESCRIPTION', MARGIN, y);
+          doc.setDrawColor(...PRIMARY);
+          doc.setLineWidth(0.5);
+          doc.line(MARGIN, y + 2, PAGE_W - MARGIN, y + 2);
+          y += 10;
+
+          // Description box
+          const descLines = doc.setFont('helvetica','normal')
+            && doc.setFontSize(10.5)
+            && doc.splitTextToSize(this.form.description, CONTENT_W - 20);
+          const descH = Math.max(descLines.length * 6 + 16, 28);
+          roundedRect(MARGIN, y, CONTENT_W, descH, 4, [248, 250, 252], BORDER);
+          doc.setTextColor(...DARK);
+          doc.text(descLines, MARGIN + 10, y + 10);
+          y += descH + 14;
+
+          // ── All Data Points Table (complete record) ──────────────────
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(...PRIMARY);
+          doc.text('COMPLETE DATA RECORD', MARGIN, y);
+          doc.setDrawColor(...PRIMARY);
+          doc.setLineWidth(0.5);
+          doc.line(MARGIN, y + 2, PAGE_W - MARGIN, y + 2);
+          y += 10;
+
+          doc.autoTable({
+            startY: y,
+            margin: { left: MARGIN, right: MARGIN },
+            tableWidth: CONTENT_W,
+            head: [['#', 'Data Point', 'Value']],
+            body: [
+              ['1', 'Business Name',   this.form.name],
+              ['2', 'Industry',        this.form.industry],
+              ['3', 'Annual Revenue',  this.formattedRevenue],
+              ['4', 'Location',        this.form.location],
+              ['5', 'Description',     this.form.description],
+            ],
+            styles: {
+              font: 'helvetica',
+              fontSize: 10,
+              cellPadding: { top: 5, bottom: 5, left: 8, right: 8 },
+              textColor: DARK,
+              lineColor: BORDER,
+              lineWidth: 0.3,
+              overflow: 'linebreak',
+            },
+            headStyles: {
+              fillColor: [15, 23, 42],
+              textColor: [255, 255, 255],
+              fontStyle: 'bold',
+              fontSize: 9,
+            },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+            columnStyles: {
+              0: { cellWidth: 12, halign: 'center', textColor: MUTED },
+              1: { cellWidth: 48, fontStyle: 'bold', textColor: MUTED, fontSize: 9 },
+              2: { cellWidth: CONTENT_W - 60 },
+            },
+          });
+
+          // ── Footer ───────────────────────────────────────────────────
+          const footerY = PAGE_H - 14;
+          doc.setDrawColor(...BORDER);
+          doc.setLineWidth(0.3);
+          doc.line(MARGIN, footerY - 4, PAGE_W - MARGIN, footerY - 4);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(...MUTED);
+          doc.text('Business Profile Generator  •  Confidential', MARGIN, footerY);
+          doc.text('Page 1 of 1', PAGE_W - MARGIN, footerY, { align: 'right' });
+
+          // ── Save ──────────────────────────────────────────────────────
+          const safeName = this.form.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+          doc.save('business_profile_' + safeName + '.pdf');
+        },
+
+      }; // end return
+    }
+  </script>
+</body>
+</html>
